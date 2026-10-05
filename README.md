@@ -2,7 +2,6 @@
 
 `still friends?` is a minimalist, zero-dependency relationship tracking application created to solve a uniquely modern problem: the silent drift of adult life. As schedules fill up with work and responsibilities, it becomes easy to accidentally ghost close friends simply because time slips away. 
 
-This app acts as a low-friction visual dashboard that keeps track of when you last linked up with your crew, ensuring no bond gets forgotten in the noise of daily life.
 ---
 
 ## Technical Stack
