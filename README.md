@@ -17,7 +17,6 @@
 ### 1. Minimalist Design System
 * High-contrast typography utilizing zero-capitalization lowercase styling.
 * Off-white background canvas (`#fbf9f5`) paired with bold charcoal elements and non-rounded container borders.
-* Floating tab navigation (`home`, `dashboard`, `profile`) with rounded structural corners (`borderRadius: 16`).
 
 ### 2. Startup & Onboarding Flow
 * **Simulated Splash Screen:** Cold-start loading sequence featuring a thin progress indicator (2px height).
