@@ -50,3 +50,9 @@
 * Node.js (v18 or higher)
 * Expo Go app installed on an Android test device
 
+### Installation & Execution
+
+1. Clone the repository:
+   ```bash
+   git clone [https://github.com/YOUR_USERNAME/still-friends-app.git](https://github.com/YOUR_USERNAME/still-friends-app.git)
+   cd still-friends-app
