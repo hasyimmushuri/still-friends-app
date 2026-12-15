@@ -1,25 +1,33 @@
 import React from 'react';
-import { StyleSheet, Text, View, FlatList, TouchableOpacity, SafeAreaView } from 'react-native';
+import { StyleSheet, Text, View, FlatList, TouchableOpacity } from 'react-native';
+
+const formatDaysAgo = (days) => {
+    if (days === 0) return 'today';
+    if (days === 1) return '1 day ago';
+    return `${days} days ago`;
+};
+
+const formatLifetimeDays = (days) => (days === 1 ? '1 day' : `${days} days`);
 
 export default function Dashboard({ friendsData, onAddFriendPress, friendshipTiers, onRemoveFriend, onResetDrift }) {
     const renderFriendCard = ({ item }) => {
-        // 2. Safely find the active tier config by looking up the label or matching the id
+        // Safely find the active tier config by looking up the label or matching the id
+        const tierKey = String(item.tier || '').toLowerCase();
         const tierConfig = Object.values(friendshipTiers || {}).find(
-            t => t.label === item.tier?.toLowerCase() || t.id === item.tier
+            t => t.label === tierKey || t.id === tierKey
         );
 
-        // 3. Fallback gracefully to old data if nothing matches
-        const activeTierLabel = tierConfig ? tierConfig.label : item.tier;
-
-        const isDrifting = item.status === 'drifting...';
+        const activeTierLabel = tierConfig ? tierConfig.label : (item.tier || 'the homies');
+        const isDrifting = item.isDrifting ?? item.status === 'drifting...';
+        const statusLabel = item.status || (isDrifting ? 'drifting...' : 'safe');
 
         return (
             <View style={[styles.card, isDrifting && styles.cookedCard]}>
                 <View style={styles.cardHeader}>
-                    <Text style={styles.friendName}>{item.name.toLowerCase()}</Text>
+                    <Text style={styles.friendName}>{String(item.name || '').toLowerCase()}</Text>
                     <View style={[styles.statusBadge, isDrifting ? styles.cookedBadge : styles.safeBadge]}>
                         <Text style={[styles.statusText, isDrifting ? styles.cookedStatusText : styles.safeStatusText]}>
-                            {item.status.toLowerCase()}
+                            {statusLabel.toLowerCase()}
                         </Text>
                     </View>
                 </View>
@@ -28,19 +36,18 @@ export default function Dashboard({ friendsData, onAddFriendPress, friendshipTie
                     <View style={styles.metricBlock}>
                         <Text style={styles.metricLabel}>last met</Text>
                         <Text style={[styles.metricValue, isDrifting && { color: '#e53e3e' }]}>
-                            {item.driftDays} days ago
+                            {formatDaysAgo(item.driftDays ?? 0)}
                         </Text>
                     </View>
                     <View style={styles.metricBlock}>
-                        {/* ◄ 4. SWITCH THIS LINE TO THE DYNAMIC CATEGORY LABEL */}
                         <Text style={styles.metricLabel}>{activeTierLabel.toLowerCase()}</Text>
-                        <Text style={styles.metricValue}>🔥 {item.streak}</Text>
+                        <Text style={styles.metricValue}>🔥 {item.streak ?? 1}</Text>
                     </View>
                 </View>
 
                 {/* Lifetime Tracker */}
                 <Text style={styles.lifetimeStatement}>
-                    you've been in each other's lives for {item.lifetimeDays} days
+                    you've been in each other's lives for {formatLifetimeDays(item.lifetimeDays ?? 1)}
                 </Text>
 
                 {/* Action Row */}
@@ -64,7 +71,7 @@ export default function Dashboard({ friendsData, onAddFriendPress, friendshipTie
     };
 
     return (
-        <SafeAreaView style={styles.container}>
+        <View style={styles.container}>
             {/* MATCHED: Exactly mirrors the main page header margins */}
             <View style={styles.headerContainer}>
                 <Text style={styles.appTitle}>still friends?</Text>
@@ -79,8 +86,17 @@ export default function Dashboard({ friendsData, onAddFriendPress, friendshipTie
                 keyExtractor={(item) => item.id}
                 contentContainerStyle={styles.listContainer}
                 showsVerticalScrollIndicator={false}
+                ListEmptyComponent={
+                    <View style={styles.emptyState}>
+                        <Text style={styles.emptyTitle}>no bonds tracked yet.</Text>
+                        <Text style={styles.emptySubtitle}>add someone from your circle so weeks don't quietly turn into months.</Text>
+                        <TouchableOpacity style={styles.emptyAddButton} onPress={onAddFriendPress}>
+                            <Text style={styles.emptyAddButtonText}>+ add your first friend</Text>
+                        </TouchableOpacity>
+                    </View>
+                }
             />
-        </SafeAreaView>
+        </View>
     );
 }
 
@@ -120,5 +136,11 @@ const styles = StyleSheet.create({
     linkUpButtonText: { color: '#ffffff', fontSize: 14, fontWeight: 'bold', textTransform: 'lowercase' },
 
     removeButton: { paddingVertical: 14, paddingHorizontal: 16, backgroundColor: '#f5f3ef', borderRadius: 14 },
-    removeButtonText: { color: '#8a8885', fontSize: 13, fontWeight: 'bold', textTransform: 'lowercase' }
+    removeButtonText: { color: '#8a8885', fontSize: 13, fontWeight: 'bold', textTransform: 'lowercase' },
+
+    emptyState: { backgroundColor: '#ffffff', padding: 28, borderRadius: 20, borderWidth: 1, borderColor: '#e8e6e1', marginTop: 20, alignItems: 'flex-start' },
+    emptyTitle: { fontSize: 18, fontWeight: 'bold', color: '#111111', marginBottom: 8 },
+    emptySubtitle: { fontSize: 13, color: '#666461', lineHeight: 20, marginBottom: 20 },
+    emptyAddButton: { backgroundColor: '#111111', paddingVertical: 12, paddingHorizontal: 18, borderRadius: 12 },
+    emptyAddButtonText: { color: '#ffffff', fontSize: 13, fontWeight: 'bold' }
 });
