@@ -12,6 +12,7 @@ import {
     KeyboardAvoidingView,
     Platform,
 } from 'react-native';
+import BubbleParticles from './BubbleParticles';
 
 const formatDaysAgo = (days) => {
     if (days === 0) return 'today';
@@ -20,6 +21,21 @@ const formatDaysAgo = (days) => {
 };
 
 const formatLifetimeDays = (days) => (days === 1 ? '1 day' : `${days} days`);
+
+const resolveTierInfo = (friendshipTiers, tierValue) => {
+    const tierKey = String(tierValue || '').trim().toLowerCase();
+    const matched = Object.values(friendshipTiers || {}).find(
+        t => t.label === tierKey || t.id === tierKey
+    );
+    if (matched) return { label: matched.label, limitDays: matched.limitDays };
+    if (tierKey === 'the trusted ones' || tierKey === 'super close!') {
+        return { label: tierValue || 'the trusted ones', limitDays: 14 };
+    }
+    if (tierKey === 'the day 1s!') {
+        return { label: 'the day 1s', limitDays: 90 };
+    }
+    return { label: tierValue || 'the homies', limitDays: 30 };
+};
 
 export default function Dashboard({ friendsData, onAddFriendPress, friendshipTiers, onRemoveFriend, onResetDrift }) {
     const [checkInFriend, setCheckInFriend] = useState(null);
@@ -80,14 +96,9 @@ export default function Dashboard({ friendsData, onAddFriendPress, friendshipTie
     };
 
     const renderFriendCard = ({ item }) => {
-        // Safely find the active tier config by looking up the label or matching the id
-        const tierKey = String(item.tier || '').toLowerCase();
-        const tierConfig = Object.values(friendshipTiers || {}).find(
-            t => t.label === tierKey || t.id === tierKey
-        );
-
-        const activeTierLabel = tierConfig ? tierConfig.label : (item.tier || 'the homies');
-        const isDrifting = item.isDrifting ?? item.status === 'drifting...';
+        const { label: activeTierLabel, limitDays } = resolveTierInfo(friendshipTiers, item.tier);
+        const driftDays = item.driftDays ?? 0;
+        const isDrifting = item.isDrifting ?? (item.status === 'drifting...' || driftDays >= limitDays);
         const statusLabel = item.status || (isDrifting ? 'drifting...' : 'safe');
 
         return (
@@ -105,12 +116,14 @@ export default function Dashboard({ friendsData, onAddFriendPress, friendshipTie
                     <View style={styles.metricBlock}>
                         <Text style={styles.metricLabel}>last met</Text>
                         <Text style={[styles.metricValue, isDrifting && { color: '#e53e3e' }]}>
-                            {formatDaysAgo(item.driftDays ?? 0)}
+                            {formatDaysAgo(driftDays)}
                         </Text>
+                        <Text style={styles.metricSub}>reset every {limitDays}d</Text>
                     </View>
                     <View style={styles.metricBlock}>
-                        <Text style={styles.metricLabel}>{activeTierLabel.toLowerCase()}</Text>
+                        <Text style={styles.metricLabel}>on-time streak</Text>
                         <Text style={styles.metricValue}>🔥 {item.streak ?? 1}</Text>
+                        <Text style={styles.metricSub}>{activeTierLabel.toLowerCase()}</Text>
                     </View>
                 </View>
 
@@ -165,12 +178,15 @@ export default function Dashboard({ friendsData, onAddFriendPress, friendshipTie
                 contentContainerStyle={styles.listContainer}
                 showsVerticalScrollIndicator={false}
                 ListEmptyComponent={
-                    <View style={styles.emptyState}>
-                        <Text style={styles.emptyTitle}>no bonds tracked yet.</Text>
-                        <Text style={styles.emptySubtitle}>add someone from your circle so weeks don't quietly turn into months.</Text>
-                        <TouchableOpacity style={styles.emptyAddButton} onPress={onAddFriendPress}>
-                            <Text style={styles.emptyAddButtonText}>+ add your first friend</Text>
-                        </TouchableOpacity>
+                    <View style={styles.emptyStateWrapper}>
+                        <BubbleParticles />
+                        <View style={styles.emptyState}>
+                            <Text style={styles.emptyTitle}>ready to add your friends?</Text>
+                            <Text style={styles.emptySubtitle}>nobody here yet, add the people you don't wanna drift from.</Text>
+                            <TouchableOpacity style={styles.emptyAddButton} onPress={onAddFriendPress}>
+                                <Text style={styles.emptyAddButtonText}>+ add your first friend</Text>
+                            </TouchableOpacity>
+                        </View>
                     </View>
                 }
             />
@@ -198,14 +214,25 @@ export default function Dashboard({ friendsData, onAddFriendPress, friendshipTie
                                     <Text style={styles.modalCancelText}>cancel</Text>
                                 </TouchableOpacity>
                             </View>
-                        ) : (
-                            <View>
-                                <Text style={styles.modalEyebrow}>device nearby</Text>
-                                <Text style={styles.modalTitle}>
-                                    confirm in-person hangout with {String(checkInFriend?.name || '').toLowerCase()}
-                                </Text>
+                        ) : (() => {
+                            const { limitDays } = resolveTierInfo(friendshipTiers, checkInFriend?.tier);
+                            const driftDays = checkInFriend?.driftDays ?? 0;
+                            const missedWindow = checkInFriend?.status === 'drifting...' || driftDays >= limitDays;
+                            const nextStreak = missedWindow ? 1 : (checkInFriend?.streak || 0) + 1;
 
-                                <Text style={styles.noteInputLabel}>what did you guys do? (optional)</Text>
+                            return (
+                                <View>
+                                    <Text style={styles.modalEyebrow}>device nearby</Text>
+                                    <Text style={styles.modalTitle}>
+                                        confirm in-person hangout with {String(checkInFriend?.name || '').toLowerCase()}
+                                    </Text>
+                                    <Text style={[styles.streakOutcomeText, missedWindow ? styles.streakResetText : styles.streakKeepText]}>
+                                        {missedWindow
+                                            ? `missed ${limitDays}d reset timing · on-time streak resets to 1`
+                                            : `within ${limitDays}d reset timing · on-time streak → ${nextStreak}`}
+                                    </Text>
+
+                                    <Text style={styles.noteInputLabel}>what did you guys do? (optional)</Text>
                                 <TextInput
                                     style={styles.noteInput}
                                     placeholder="grabbed supper, caught up..."
@@ -223,7 +250,8 @@ export default function Dashboard({ friendsData, onAddFriendPress, friendshipTie
                                     <Text style={styles.modalCancelText}>cancel</Text>
                                 </TouchableOpacity>
                             </View>
-                        )}
+                            );
+                        })()}
                     </View>
                 </KeyboardAvoidingView>
             </Modal>
@@ -260,6 +288,7 @@ const styles = StyleSheet.create({
     metricBlock: { flex: 1 },
     metricLabel: { fontSize: 11, color: '#8a8885', textTransform: 'lowercase', letterSpacing: 0.5, marginBottom: 4 },
     metricValue: { fontSize: 18, fontWeight: 'bold', color: '#111111' },
+    metricSub: { fontSize: 11, fontFamily: 'Courier', color: '#8a8885', marginTop: 4 },
     lifetimeStatement: { fontSize: 14, fontWeight: '600', color: '#4a5568', textAlign: 'center', marginBottom: 20, fontStyle: 'italic' },
     actionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
 
@@ -269,7 +298,8 @@ const styles = StyleSheet.create({
     removeButton: { paddingVertical: 14, paddingHorizontal: 16, backgroundColor: '#f5f3ef', borderRadius: 14 },
     removeButtonText: { color: '#8a8885', fontSize: 13, fontWeight: 'bold', textTransform: 'lowercase' },
 
-    emptyState: { backgroundColor: '#ffffff', padding: 28, borderRadius: 20, borderWidth: 1, borderColor: '#e8e6e1', marginTop: 20, alignItems: 'flex-start' },
+    emptyStateWrapper: { position: 'relative', marginTop: 20, marginBottom: 32 },
+    emptyState: { backgroundColor: '#ffffff', padding: 28, borderRadius: 20, borderWidth: 1, borderColor: '#e8e6e1', alignItems: 'flex-start', zIndex: 1 },
     emptyTitle: { fontSize: 18, fontWeight: 'bold', color: '#111111', marginBottom: 8 },
     emptySubtitle: { fontSize: 13, color: '#666461', lineHeight: 20, marginBottom: 20 },
     emptyAddButton: { backgroundColor: '#111111', paddingVertical: 12, paddingHorizontal: 18, borderRadius: 12 },
@@ -285,6 +315,9 @@ const styles = StyleSheet.create({
     scanDot: { width: 12, height: 12, borderRadius: 6, backgroundColor: '#111111', marginBottom: 16 },
     modalEyebrow: { fontSize: 11, fontFamily: 'Courier', fontWeight: 'bold', color: '#8a8885', marginBottom: 8, textTransform: 'lowercase' },
     modalTitle: { fontSize: 20, fontWeight: 'bold', color: '#111111', letterSpacing: -0.4, lineHeight: 26, marginBottom: 12 },
+    streakOutcomeText: { fontSize: 12, fontFamily: 'Courier', fontWeight: 'bold', marginBottom: 14 },
+    streakKeepText: { color: '#38a169' },
+    streakResetText: { color: '#e53e3e' },
     modalSubtitle: { fontSize: 13, color: '#666461', lineHeight: 19, marginBottom: 20 },
     noteInputLabel: { fontSize: 12, fontFamily: 'Courier', color: '#666461', marginBottom: 8, marginTop: 4 },
     noteInput: { backgroundColor: '#ffffff', borderWidth: 1, borderColor: '#111111', borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, fontSize: 14, color: '#111111', marginBottom: 18 },

@@ -3,6 +3,7 @@ import { StyleSheet, Text, View, TextInput, TouchableOpacity, SafeAreaView, Aler
 import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import AsyncStorage from '@react-native-async-storage/async-storage'; // Import memory engine
 import Dashboard from './dashboard';
+import BubbleParticles from './BubbleParticles';
 
 // Key identifier for local storage memory track
 const STORAGE_KEY = '@still_friends_bonds';
@@ -52,29 +53,9 @@ export default function App() {
                     // Memory found, parse string package back into clean state
                     setFriends(JSON.parse(storedData));
                 } else {
-                    // First boot ever fallback seed data
-                    const seedData = [
-                        {
-                            id: '1',
-                            name: 'sarah',
-                            tier: 'the trusted ones',
-                            driftDays: 14,
-                            status: 'drifting...',
-                            lifetimeDays: 864,
-                            streak: 12,
-                        },
-                        {
-                            id: '2',
-                            name: 'shaun',
-                            tier: 'the homies',
-                            driftDays: 3,
-                            status: 'safe',
-                            lifetimeDays: 412,
-                            streak: 8,
-                        }
-                    ];
-                    setFriends(seedData);
-                    await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(seedData));
+                    // First boot starts with an empty roster
+                    setFriends([]);
+                    await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify([]));
                 }
             } catch (error) {
                 console.log('Error reading local memory engine:', error);
@@ -258,17 +239,35 @@ export default function App() {
         );
     };
 
+    const getTierLimitDays = (tierValue) => {
+        const key = String(tierValue || '').trim().toLowerCase();
+        if (key === 'the trusted ones' || key === 'super close!' || key === 'inner') return 14;
+        if (key === 'the day 1s!' || key === 'the day 1s' || key === 'dayones') return 90;
+        const matched = Object.values(FRIENDSHIP_TIERS).find(
+            t => t.label === key || t.id === key
+        );
+        return matched ? matched.limitDays : 30;
+    };
+
     const handleResetDrift = (friendId, hangoutNote = '') => {
-        const nowIso = new Date().toISOString();
+        const now = new Date();
+        const nowIso = now.toISOString();
         const trimmedNote = String(hangoutNote || '').trim();
         const modifiedList = friends.map(friend => {
             if (friend.id === friendId) {
+                const limitDays = getTierLimitDays(friend.tier);
+                const currentDriftDays = friend.lastLinkUpDate
+                    ? Math.max(0, Math.floor((now.getTime() - new Date(friend.lastLinkUpDate).getTime()) / (1000 * 3600 * 24)))
+                    : (friend.driftDays ?? 0);
+                const missedWindow = friend.status === 'drifting...' || currentDriftDays >= limitDays;
+                const nextStreak = missedWindow ? 1 : (friend.streak || 0) + 1;
+
                 return {
                     ...friend,
                     lastLinkUpDate: nowIso,
                     driftDays: 0,
                     status: 'safe',
-                    streak: (friend.streak || 0) + 1,
+                    streak: nextStreak,
                     lastHangoutNote: trimmedNote || null,
                 };
             }
@@ -407,45 +406,71 @@ export default function App() {
                         ]}
                     >
                         <Text style={styles.summaryLabel}>summary</Text>
-                        <Text style={styles.summaryCount}>👥 {totalBonds} friendships burning alive </Text>
-                        {breakingStreaks > 0 ? (
+                        <Text style={styles.summaryCount}>
+                            👥 {totalBonds} {totalBonds === 1 ? 'friendship' : 'friendships'} tracked
+                        </Text>
+                        {totalBonds === 0 ? (
+                            <Text style={styles.safeAlertText}>✨ ready to add your friends?</Text>
+                        ) : breakingStreaks > 0 ? (
                             <Text style={styles.warningAlertText}>🚨 {breakingStreaks} link-up streaks at risk</Text>
                         ) : (
                             <Text style={styles.safeAlertText}>✨ all bonds are currently holding solid</Text>
                         )}
+                        {totalBonds > 0 && (
+                            <Text style={styles.streakLegendText}>
+                                🔥 = meetups completed within reset timing
+                            </Text>
+                        )}
                     </Animated.View>
                     {/* ─────────────────────────────────── */}
 
-                    <Text style={styles.sectionHeaderTitle}>my friends!!</Text>
                     <ScrollView
                         style={styles.rosterContainer}
-                        contentContainerStyle={{ paddingBottom: 110 }}
+                        contentContainerStyle={{ paddingBottom: 110, paddingTop: friends.length === 0 ? 18 : 4 }}
                         showsVerticalScrollIndicator={false}
                     >
-                        {friends.map(f => {
-                            // Determine status color for the micro-indicator dot
-                            const isDrifting = f.status === 'drifting...';
-
-                            return (
-                                <View key={f.id} style={styles.rosterRowItem}>
-                                    {/* Left Column: Status Dot & Handle */}
-                                    <View style={styles.rosterLeftColumn}>
-                                        <View style={[styles.statusDot, isDrifting ? styles.dotCooked : styles.dotSafe]} />
-                                        <View>
-                                            <Text style={styles.rosterNameText}>{f.name.toLowerCase()}</Text>
-                                            <Text style={styles.rosterTierText}>{f.tier?.toLowerCase() || 'the homies'}</Text>
-                                        </View>
-                                    </View>
-
-                                    {/* Right Column: Streak Tracking Pill */}
-                                    <View style={styles.rosterRightColumn}>
-                                        <View style={styles.streakPill}>
-                                            <Text style={styles.rosterStreakText}>🔥 {f.streak}</Text>
-                                        </View>
-                                    </View>
+                        {friends.length === 0 ? (
+                            <View style={styles.emptyRosterWrapper}>
+                                <BubbleParticles />
+                                <View style={styles.emptyRosterCard}>
+                                    <Text style={styles.emptyRosterTitle}>ready to add your friends?</Text>
+                                    <Text style={styles.emptyRosterDesc}>
+                                        nobody here yet, add the people you don't wanna drift from.
+                                    </Text>
+                                    <TouchableOpacity
+                                        style={styles.emptyRosterButton}
+                                        onPress={() => setCurrentScreen('onboarding')}
+                                    >
+                                        <Text style={styles.emptyRosterButtonText}>+ add your first friend</Text>
+                                    </TouchableOpacity>
                                 </View>
-                            );
-                        })}
+                            </View>
+                        ) : (
+                            friends.map(f => {
+                                // Determine status color for the micro-indicator dot
+                                const isDrifting = f.status === 'drifting...';
+
+                                return (
+                                    <View key={f.id} style={styles.rosterRowItem}>
+                                        {/* Left Column: Status Dot & Handle */}
+                                        <View style={styles.rosterLeftColumn}>
+                                            <View style={[styles.statusDot, isDrifting ? styles.dotCooked : styles.dotSafe]} />
+                                            <View>
+                                                <Text style={styles.rosterNameText}>{f.name.toLowerCase()}</Text>
+                                                <Text style={styles.rosterTierText}>{f.tier?.toLowerCase() || 'the homies'}</Text>
+                                            </View>
+                                        </View>
+
+                                        {/* Right Column: Streak Tracking Pill */}
+                                        <View style={styles.rosterRightColumn}>
+                                            <View style={styles.streakPill}>
+                                                <Text style={styles.rosterStreakText}>🔥 {f.streak}</Text>
+                                            </View>
+                                        </View>
+                                    </View>
+                                );
+                            })
+                        )}
                     </ScrollView>
                 </View>
                 {renderBottomNav()}
@@ -461,7 +486,7 @@ export default function App() {
                 </View>
                 <View style={styles.centerContentWrapper}>
                     <Text style={styles.profilePlaceholderText}>user profile space</Text>
-                    <Text style={styles.profileSubPlaceholderText}>standing by for custom metrics configuration.</Text>
+                    <Text style={styles.profileSubPlaceholderText}>standing by for future development.</Text>
                 </View>
                 {renderBottomNav()}
             </SafeAreaView>
@@ -592,7 +617,7 @@ const styles = StyleSheet.create({
     summaryCount: { fontSize: 18, fontWeight: 'bold', color: '#111111', marginBottom: 8 },
     warningAlertText: { fontSize: 14, fontWeight: 'bold', color: '#e53e3e', marginTop: 4 },
     safeAlertText: { fontSize: 14, fontWeight: 'bold', color: '#38a169', marginTop: 4 },
-    sectionHeaderTitle: { fontSize: 13, fontWeight: 'bold', color: '#8a8885', textTransform: 'lowercase', letterSpacing: 0.5, marginBottom: 16, fontFamily: 'Courier' },
+    streakLegendText: { fontSize: 11, color: '#8a8885', marginTop: 10, fontFamily: 'Courier' },
     rosterContainer: { flex: 1 },
     rosterRowItem: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: '#edf2f7' },
     rosterNameText: { fontSize: 16, fontWeight: 'bold', color: '#111111' },
@@ -745,5 +770,42 @@ const styles = StyleSheet.create({
         fontSize: 13,
         fontWeight: '700',
         color: '#111111'
+    },
+    emptyRosterWrapper: {
+        position: 'relative',
+        marginTop: 4,
+        marginBottom: 32,
+    },
+    emptyRosterCard: {
+        backgroundColor: '#ffffff',
+        padding: 24,
+        borderRadius: 20,
+        borderWidth: 1,
+        borderColor: '#eae6df',
+        zIndex: 1,
+    },
+    emptyRosterTitle: {
+        fontSize: 18,
+        fontWeight: 'bold',
+        color: '#111111',
+        marginBottom: 8,
+    },
+    emptyRosterDesc: {
+        fontSize: 13,
+        color: '#666461',
+        lineHeight: 20,
+        marginBottom: 18,
+    },
+    emptyRosterButton: {
+        backgroundColor: '#111111',
+        paddingVertical: 12,
+        paddingHorizontal: 18,
+        borderRadius: 12,
+        alignSelf: 'flex-start',
+    },
+    emptyRosterButtonText: {
+        color: '#ffffff',
+        fontSize: 13,
+        fontWeight: 'bold',
     },
 });
