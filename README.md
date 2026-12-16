@@ -8,13 +8,13 @@ Most reminder apps feel too corporate, like you are managing clients instead of 
 
 ## Preview
 
-<p align="center">
-  <img src="assets/screenshots/intertwined.jpg" width="260" alt="Tier Selection" />
-  <img src="assets/screenshots/overview.jpg" width="260" alt="Friendships Summary" />
-  <br />
-  <img src="assets/screenshots/proximity_confirmed.jpg" width="260" alt="In-Person Check-In Modal" />
-  <img src="assets/screenshots/david_note.jpg" width="260" alt="Updated Streak and Hangout Note" />
-</p>
+| 1. Set Closeness Tier | 2. Track Your Circle |
+| :---: | :---: |
+| <img src="assets/screenshots/intertwined.jpg" width="260" alt="Tier Selection" /> | <img src="assets/screenshots/overview.jpg" width="260" alt="Friendships Summary" /> |
+
+| 3. In-Person Proximity Check-In | 4. Hangout Notes & Streaks |
+| :---: | :---: |
+| <img src="assets/screenshots/proximity_confirmed.jpg" width="260" alt="In-Person Check-In Modal" /> | <img src="assets/screenshots/david_note.jpg" width="260" alt="Updated Streak and Hangout Note" /> |
 
 ---
 
