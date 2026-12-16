@@ -57,6 +57,7 @@ Built with **React Native (Expo)** and **AsyncStorage** for Android.
 
 1. Clone the repository and install dependencies:
    ```bash
-   git clone [https://github.com/hasyimmushuri/still-friends-app.git](https://github.com/hasyimmushuri/still-friends-app.git)
+   git clone https://github.com/hasyimmushuri/still-friends-app.git
    cd still-friends-app
    npm install
+   npx expo start
